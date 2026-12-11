@@ -43,7 +43,7 @@ class HistologyDataset(Dataset):
 
         return img_len
 
-    def __getitem__(self, index):
+    def load_single_sample(self, index):
         img_name = "img_{}.png".format(index)
         mask_name = "mask_{}.npy".format(index)
 
@@ -51,9 +51,23 @@ class HistologyDataset(Dataset):
         img = self.transform(img)
         mask = numpy.load(self.mask_path / mask_name)
         mask = self.target_transform(mask)
-
         sample = {"image": img, "mask": mask} # TODO: will need to check if returning as dict is ok
         return sample
+    
+    def __getitem__(self, index):
+
+        if isinstance(index, int):
+            return self.load_single_sample(index)
+
+        if torch.is_tensor(index):
+            index = index.tolist()
+
+        samples=[]
+        for idx in index:
+            samples.append(self.load_single_sample(idx))
+        
+        return samples
+
 
 class DataloaderTest:
     def __init__(self, train_dataset, val_dataset):
