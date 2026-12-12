@@ -27,7 +27,6 @@ class HistologyDataset(Dataset):
     def target_transform(self, mask):
         mask_t = torch.from_numpy(mask)
         mask_t = mask_t.moveaxis(-1, 0)
-        mask_t = mask_t[:3, ...] # Apparently we need all 6, so maybe need to change this
         mask_t = mask_t.to(dtype=torch.int) # Will get a gt_cpu not implemented for UInt16 error when keeping original UInt16 when later comparing (mask_t > 0)
         return mask_t
 
