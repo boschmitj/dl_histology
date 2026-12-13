@@ -11,7 +11,7 @@ import pathlib
 idx_to_label = ["Neoplastic cells", "Inflammatory", "Soft tissue", "Dead Cells", "Epithelial", "Background"]
 
 # https://docs.pytorch.org/vision/0.10/auto_examples/plot_visualization_utils.html
-def vis_masks(imgs_w_masks, origs=[]):
+def vis_masks(imgs_w_masks, origs=[], scores=None, block=True):
     if not isinstance(imgs_w_masks, list):
         imgs_w_masks = [[imgs_w_masks]]
 
@@ -28,12 +28,16 @@ def vis_masks(imgs_w_masks, origs=[]):
     for i in range(len(imgs_w_masks)):
         orig = origs[i]
         row = imgs_w_masks[i]
+        ranking_title=None
+        if scores is not None:
+            print("Score shape",scores[i].shape)
+            ranking_title=f"Rank {i+1}. Score: {round(scores[i].item(),2)}"
         for j in range(len(row)+1):
             if j == 0:
                 orig = orig.detach()
                 orig = F.to_pil_image(orig)
                 img = orig
-                title = "Original Image"
+                title = "Original Image" if ranking_title is None else ranking_title
             else:
                 img = row[j-1] # since we skipped one/first idx
                 img = img.detach()
@@ -42,25 +46,28 @@ def vis_masks(imgs_w_masks, origs=[]):
             axs[i, j].imshow(np.asarray(img))
             axs[i, j].set(xticklabels=[], yticklabels=[], xticks=[], yticks=[])
             axs[i, j].set_title(title, y=-0.1, fontsize=14)
+    plt.show(block=block)
 
-# Select some test images and their masks
-img_base_path = pathlib.Path("../../data/test/imgs")
-mask_base_path = pathlib.Path("../../data/test/masks")
+def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True):
+    imgs_with_masks = []
+    orig_imgs = []
+    test_counter = 0
+    for sample in samples:
+        print(f"Sampe {test_counter}")
+        test_counter+=1
+        img = sample["image"]
+        mask = sample["mask"]
+        orig_imgs.append(img)
 
-imgs_with_masks = []
-orig_imgs = []
-for i in range(5):
-    img_path = img_base_path / f"img_{i}.png"
-    mask_path = mask_base_path / f"mask_{i}.npy"
+        mask = mask > 0 # Convert to bool (There is not only 0/1, there are also ids for the classes, that idk what they do :)
 
-    img = read_image(img_path)
-    orig_imgs.append(img)
+        if one_class_per_image:
+            imgs_with_masks.append([
+                draw_segmentation_masks(img, masks=mask[k, :, :], alpha=0.5) # instead of putting all the masks into one overlay create one image for each mask
+                for k in range(mask.shape[0])
+            ])
+        else:
+            print("Here B")
+            imgs_with_masks.append(draw_segmentation_masks(img, mask, alpha=0.5))
 
-    mask = np.load(mask_path)
-    mask = np.moveaxis(mask, -1, 0) # [Masks, H, W] needed for masks argument in draw_segmentation_masks
-    mask = torch.from_numpy(mask > 0) # Convert to bool (There is not only 0/1, there are also ids for the classes, that idk what they do :)
-    
-    imgs_with_masks.append([
-        draw_segmentation_masks(img, masks=mask[k, :, :], alpha=0.5) # instead of putting all the masks into one overlay create one image for each mask
-        for k in range(mask.shape[0])
-    ])
+    vis_masks(imgs_with_masks, orig_imgs, scores, block)
