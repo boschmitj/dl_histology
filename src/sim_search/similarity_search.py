@@ -202,20 +202,22 @@ def evaluate(model, preproc, dataset, visualize=False, vis_mode="ranks"):
         print("Computed measurements")
 
         if visualize:
+            print("Plotting, this may take a sec")
             if vis_mode == "ranks":
                 visualize_k(pattern, 
                         val_dataset,
                         candidate_indices,
                         similarities,
                         10,
-                        #block=not visualize
+                        block=not visualize
                         )
             else:
                 print("Here")
                 draw_seg_masks(
                     val_dataset[global_sorted_indices][:10],
+                    sample,
                     torch.sort(similarities, descending=True)[0][:10], # Use the first object (sorted tensor) of the sorted tuple
-                    #block=not visualize,
+                    block=not visualize,
                     up_to_class=3
                 )
 
@@ -247,4 +249,4 @@ if visualize:
 similarity_model = MobileSimilarity(model)
 evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask",)
 if visualize:
-    plt.show()
+    plt.show(block=visualize)
