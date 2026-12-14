@@ -45,10 +45,10 @@ def vis_masks(imgs_w_masks, origs=[], scores=None, block=True):
                 title = idx_to_label[j-1]
             axs[i, j].imshow(np.asarray(img))
             axs[i, j].set(xticklabels=[], yticklabels=[], xticks=[], yticks=[])
-            axs[i, j].set_title(title, y=-0.1, fontsize=14)
+            axs[i, j].set_title(title, fontsize=12)
     plt.show(block=block)
 
-def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True):
+def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True, up_to_class=None):
     imgs_with_masks = []
     orig_imgs = []
     test_counter = 0
@@ -57,7 +57,10 @@ def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True):
         test_counter+=1
         img = sample["image"]
         mask = sample["mask"]
+        if up_to_class is not None:
+            mask = mask[:up_to_class, :, :]
         orig_imgs.append(img)
+        print("Shape of the mask", mask.shape)
 
         mask = mask > 0 # Convert to bool (There is not only 0/1, there are also ids for the classes, that idk what they do :)
 
@@ -68,6 +71,6 @@ def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True):
             ])
         else:
             print("Here B")
-            imgs_with_masks.append(draw_segmentation_masks(img, mask, alpha=0.5))
+            imgs_with_masks.append([draw_segmentation_masks(img, mask, alpha=0.5)])
 
     vis_masks(imgs_with_masks, orig_imgs, scores, block)

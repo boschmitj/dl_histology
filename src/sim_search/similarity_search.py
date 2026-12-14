@@ -214,8 +214,9 @@ def evaluate(model, preproc, dataset, visualize=False, vis_mode="ranks"):
                 print("Here")
                 draw_seg_masks(
                     val_dataset[global_sorted_indices][:10],
-                    torch.sort(similarities, descending=True)[0][:10],
-                    #block=not visualize
+                    torch.sort(similarities, descending=True)[0][:10], # Use the first object (sorted tensor) of the sorted tuple
+                    #block=not visualize,
+                    up_to_class=3
                 )
 
 
@@ -244,6 +245,6 @@ visualize = True
 if visualize:
     plt.ion()
 similarity_model = MobileSimilarity(model)
-evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask")
+evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask",)
 if visualize:
     plt.show()
