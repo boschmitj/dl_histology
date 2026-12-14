@@ -231,22 +231,28 @@ def evaluate(model, preproc, dataset, visualize=False, vis_mode="ranks"):
     print(f"Top-20-Chi2-Similarity: {metric_measurements[4]}")
     print(f"Weighted Chi2-Similarity {metric_measurements[5]}")
 
+def main():
 
-weights = MobileNet_V3_Large_Weights.DEFAULT
-preproc = v2.Compose([
-    v2.ToDtype(torch.float32, scale=True),
-    v2.Normalize(mean=weights.transforms().mean,
-                 std=weights.transforms().std)
-])
-model = mobilenet_v3_large(weights=weights)
+    weights = MobileNet_V3_Large_Weights.DEFAULT
+    preproc = v2.Compose([
+        v2.ToDtype(torch.float32, scale=True),
+        v2.Normalize(mean=weights.transforms().mean,
+                    std=weights.transforms().std)
+    ])
 
-train_dataset = HistologyDataset("../../data/train")
-val_dataset = HistologyDataset("../../data/val")
+    model = mobilenet_v3_large(weights=weights)
 
-visualize = True
-if visualize:
-    plt.ion()
-similarity_model = MobileSimilarity(model)
-evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask",)
-if visualize:
-    plt.show(block=visualize)
+    train_dataset = HistologyDataset("../../data/train")
+    val_dataset = HistologyDataset("../../data/val")
+
+    visualize = True
+    if visualize:
+        plt.ion()
+    similarity_model = MobileSimilarity(model)
+    evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask")
+    if visualize:
+        plt.show(block=visualize)
+        
+
+if __name__ == "__main__":
+    main()
