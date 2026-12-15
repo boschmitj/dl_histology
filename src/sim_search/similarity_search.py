@@ -230,6 +230,7 @@ def evaluate(model, preproc, dataset, visualize=False, vis_mode="ranks"):
     print(f"Top-5-Chi2-Similarity: {metric_measurements[3]}")
     print(f"Top-20-Chi2-Similarity: {metric_measurements[4]}")
     print(f"Weighted Chi2-Similarity {metric_measurements[5]}")
+    return metric_measurements
 
 def main():
 
