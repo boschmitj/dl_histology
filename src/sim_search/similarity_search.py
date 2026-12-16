@@ -142,7 +142,7 @@ def sorted_inds_masksim(mask_exemplar, sortedinds, ds, *args):
 
     return measures
 
-def construct_indexset(ds, num_candidates, num_patches):
+def construct_indexset(ds, num_candidates, num_patches, one_class_suffices=False):
     """Constructs an indexset with candidates and patch indices randomly, only samples with suitable masks are used"""
     checked_inds = []
     candidates_indices = []
@@ -154,13 +154,17 @@ def construct_indexset(ds, num_candidates, num_patches):
             print("Len of candidates right now", len(candidates_indices))
             print("Len of patches right now", len(patches_indices))
         counter+=1
-        rand_idx = round(random.random()*2655)
+        rand_idx = random.randrange(len(ds))
         if rand_idx in checked_inds:
             continue
         checked_inds.append(rand_idx)
         sample_mask = (ds[rand_idx]["mask"][:3] > 0).int()
-        if not ((sample_mask > 0).int().sum(dim=(1,2)) >= torch.tensor([10, 10, 10])).sum() == 3: # This would mean at least 10 pixels for each of the first 3 classes must exist
-            continue
+        if one_class_suffices:
+            if not ((sample_mask > 0).int().sum()) >= torch.tensor([1]):
+                continue
+        else:
+            if not ((sample_mask > 0).int().sum(dim=(1,2)) >= torch.tensor([10, 10, 10])).sum() == 3: # This would mean at least 10 pixels for each of the first 3 classes must exist
+                continue
         if not len(candidates_indices) == num_candidates:
             candidates_indices.append(rand_idx)
         elif not len(patches_indices) == num_patches:
