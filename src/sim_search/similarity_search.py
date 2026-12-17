@@ -142,18 +142,15 @@ def sorted_inds_masksim(mask_exemplar, sortedinds, ds, *args):
 
     return measures
 
-def construct_indexset(ds, num_candidates, num_patches, one_class_suffices=False):
+def construct_indexset(ds, num_candidates, num_patches=0, one_class_suffices=False):
     """Constructs an indexset with candidates and patch indices randomly, only samples with suitable masks are used"""
     checked_inds = []
     candidates_indices = []
     patches_indices = []
     counter = 0
     while(not(num_candidates == len(candidates_indices)) or not(num_patches == len(patches_indices))):
-        if counter % 100 == 0:
-            print("Try ", counter)
-            print("Len of candidates right now", len(candidates_indices))
-            print("Len of patches right now", len(patches_indices))
-        counter+=1
+        if counter == 1e6:
+            raise Exception("Indexset could not be constructed. Maybe provide lower candidate and patch numbers")
         rand_idx = random.randrange(len(ds))
         if rand_idx in checked_inds:
             continue
