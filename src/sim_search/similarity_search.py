@@ -38,7 +38,6 @@ def score_indexedset(exemplar, model, preproc, simfct, indexset, ds, device, *ar
         exemplar = preproc(exemplar)
         exemplar_repr = model(exemplar) # exemplar should already have a batch dimension
         for i, sample in enumerate(indexed_dataloader):
-            print(f"Batch {i}")
             imgs = sample["image"]
             imgs = preproc(imgs).to(device)
             imgs_repr = model(imgs)
@@ -186,7 +185,7 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
     print(f"Iterating over {len(patches)} patches now")
     for i, sample in enumerate(patches):
         print()
-        print(f"Patch {i} =====")
+        print(f"===== Patch {i} =====")
         pattern = sample["image"]
         similarities = score_indexedset(pattern.unsqueeze(0),
                                 model,
@@ -195,15 +194,12 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
                                 candidate_indices,
                                 val_dataset,
                                 device)
-        print("Computed similarities")
         sorted_sims = torch.argsort(similarities, descending=True)
         # We have to permute the candidate indices so that they are in the order of the sorted_sims
         # in other words: sort candidate_indices by sorted_sims
         # https://stackoverflow.com/questions/3260427/sort-list-by-given-order-of-indices
         global_sorted_indices = [candidate_indices[i] for i in sorted_sims]
-        print("Sorted similarities")
         metric_measurements.append(sorted_inds_masksim(sample["mask"], global_sorted_indices, val_dataset))
-        print("Computed measurements")
 
         if visualize:
             print("Plotting, this may take a sec")
@@ -216,7 +212,6 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
                         block=not visualize
                         )
             else:
-                print("Here")
                 draw_seg_masks(
                     val_dataset[global_sorted_indices][:10],
                     sample,
@@ -224,7 +219,6 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
                     block=not visualize,
                     up_to_class=3
                 )
-
 
     metric_measurements = torch.stack(metric_measurements).mean(dim=0)
     print("===EVALUATION===")
