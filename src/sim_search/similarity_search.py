@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt
 # https://discuss.pytorch.org/t/how-can-l-load-my-best-model-as-a-feature-extractor-evaluator/17254/6
 # https://discuss.pytorch.org/t/how-can-i-replace-the-forward-method-of-a-predefined-torchvision-model-with-my-customized-forward-function/54224/8
 class MobileSimilarity(nn.Module):
+    """Custom class taking MobileNet model, adapting its forward mnethod so that the feature representation is returned for similarity search"""
     def __init__(self, base_model):
         super().__init__()
         self.features = nn.ModuleList(base_model.children())[:-1] # includes everything up to AdaptiveAvgPool2d, but not the FC layers
@@ -171,11 +172,13 @@ def construct_indexset(ds, num_candidates, num_patches=0, one_class_suffices=Fal
 
     return candidates_indices, patches_indices
 
-def evaluate(model, preproc, dataset, visualize=False, vis_mode="ranks"):
+def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mode="ranks", candidate_indices=None, patches_indices=None):
     print("Starting evaluation")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     val_dataset = dataset
-    candidate_indices, patches_indices = construct_indexset(val_dataset, 250, 10)
+    if not candidate_indices and not patches_indices:
+        candidate_indices, patches_indices = construct_indexset(val_dataset, 250, 10)
+
     print("Construction of indexset done")
     patches = val_dataset[patches_indices]
 
@@ -251,7 +254,7 @@ def main():
     if visualize:
         plt.ion()
     similarity_model = MobileSimilarity(model)
-    evaluate(similarity_model, preproc, val_dataset, visualize, vis_mode="mask")
+    evaluate_similarity_search(similarity_model, preproc, val_dataset, visualize, vis_mode="mask")
     if visualize:
         plt.show(block=visualize)
         
