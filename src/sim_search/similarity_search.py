@@ -81,9 +81,8 @@ def visualize_k(pattern, ds, indexset, similarities, k=10, top_k=True, ncols=4, 
                 title = "Search Pattern"
             else:
                 axs[i, j].imshow(matches[sorted_sims[counter-1]]["image"].permute(1,2,0))
-                title = "{}-{}-Match, Score:{}".format("Top" if top_k else "Bottom", 
-                                                       counter-1, 
-                                                       round(similarities[sorted_sims[counter-1]].item(), ndigits=2))
+                score = similarities[sorted_sims[counter-1]].item()
+                title = f'{"Top" if top_k else "Bottom"}-{counter-1}-Match, Score: {score:.2f}'
             axs[i, j].set_title(title, y=-0.1, fontsize=14)
             counter+=1
 
@@ -176,7 +175,7 @@ def construct_indexset(ds, num_candidates, num_patches=0, one_class_suffices=Fal
 
     return candidates_indices, patches_indices
 
-def evaluate_similarity_search(model, preproc, dataset, visualize=False, candidate_indices=None, patches_indices=None, device=None):
+def evaluate_similarity_search(model, preproc, dataset, visualize=False, candidate_indices=None, patches_indices=None, device=None, include_search_patch=False):
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     val_dataset = dataset
     if not candidate_indices and not patches_indices:
@@ -184,30 +183,35 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, candida
 
     patches = val_dataset[patches_indices]
 
+    if visualize:
+        print("Will plot ALL the similarities when done with all patches, dont be surprised :D")
+
     metric_measurements = []
-    for i, sample in enumerate(patches):
+    for i, (patch_index, sample) in enumerate(zip(patches_indices, patches)):
         print(f"===== Patch {i} =====", end="\r")
+        patch_candidates = list(candidate_indices)
+        if include_search_patch and patch_index not in patch_candidates:
+            patch_candidates.append(patch_index)
         pattern = sample["image"]
         similarities = score_indexedset(pattern.unsqueeze(0),
                                 model,
                                 preproc,
                                 cosine_sim,
-                                candidate_indices,
+                                patch_candidates,
                                 val_dataset,
                                 device)
         sorted_sims = torch.argsort(similarities, descending=True)
         # We have to permute the candidate indices so that they are in the order of the sorted_sims
         # in other words: sort candidate_indices by sorted_sims
         # https://stackoverflow.com/questions/3260427/sort-list-by-given-order-of-indices
-        global_sorted_indices = [candidate_indices[i] for i in sorted_sims]
+        global_sorted_indices = [patch_candidates[i] for i in sorted_sims]
         metric_measurements.append(sorted_inds_masksim(sample["mask"], global_sorted_indices, val_dataset))
 
         if visualize:
-            print("Plotting, this may take a sec")
             visualize_k(
                 pattern,
                 val_dataset,
-                candidate_indices,
+                patch_candidates,
                 similarities,
                 10,
                 block=not visualize
@@ -223,7 +227,7 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, candida
     print(f"Weighted Chi2-Similarity {metric_measurements[5]}")
     return metric_measurements
 
-def main(dataset_root, project_root, device=None):
+def main(dataset_root, project_root, device=None, include_search_patch=False):
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     dataset_root = Path(dataset_root).expanduser().resolve()
     project_root = Path(project_root).expanduser().resolve()
@@ -254,10 +258,12 @@ def main(dataset_root, project_root, device=None):
     if visualize:
         plt.ion()
     similarity_model = MobileSimilarity(model)
+    if include_search_patch:
+        print("Including each search patch in its candidate set.")
     evaluate_similarity_search(
         similarity_model, preproc, val_dataset, visualize,
         candidate_indices=candidate_indices, patches_indices=patches_indices,
-        device=device
+        device=device, include_search_patch=include_search_patch
     )
     if visualize:
         plt.show(block=visualize)
@@ -268,5 +274,9 @@ if __name__ == "__main__":
     parser.add_argument("--dataset-root", required=True, help="Directory containing train/ and val/")
     parser.add_argument("--project-root", required=True, help="Project root for model and result files")
     parser.add_argument("--device", default=None, help="Torch device, e.g. cpu or cuda")
+    parser.add_argument(
+        "--include-search-patch", action="store_true",
+        help="Include each search patch among its candidates for plausibility check"
+    )
     args = parser.parse_args()
-    main(args.dataset_root, args.project_root, args.device)
+    main(args.dataset_root, args.project_root, args.device, args.include_search_patch)
