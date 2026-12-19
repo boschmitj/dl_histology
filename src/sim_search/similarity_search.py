@@ -1,12 +1,17 @@
+import argparse
 import sys
-sys.path.insert(0, "..")
+from pathlib import Path
+
+SRC_ROOT = Path(__file__).resolve().parents[1]
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
+
 import torch
 from torchvision.models import mobilenet_v3_large, MobileNet_V3_Large_Weights
 from torch.nn.functional import cosine_similarity
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 from torch import nn
-from dataloader.dataloader import HistologyDataset, DataloaderTest
-from exploration.visualization import draw_seg_masks
+from dataloader.dataloader import HistologyDataset
 from torchvision.transforms import v2
 import random
 import math
@@ -171,21 +176,17 @@ def construct_indexset(ds, num_candidates, num_patches=0, one_class_suffices=Fal
 
     return candidates_indices, patches_indices
 
-def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mode="ranks", candidate_indices=None, patches_indices=None):
-    print("Starting evaluation")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+def evaluate_similarity_search(model, preproc, dataset, visualize=False, candidate_indices=None, patches_indices=None, device=None):
+    device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     val_dataset = dataset
     if not candidate_indices and not patches_indices:
         candidate_indices, patches_indices = construct_indexset(val_dataset, 250, 10)
 
-    print("Construction of indexset done")
     patches = val_dataset[patches_indices]
 
     metric_measurements = []
-    print(f"Iterating over {len(patches)} patches now")
     for i, sample in enumerate(patches):
-        print()
-        print(f"===== Patch {i} =====")
+        print(f"===== Patch {i} =====", end="\r")
         pattern = sample["image"]
         similarities = score_indexedset(pattern.unsqueeze(0),
                                 model,
@@ -203,22 +204,14 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
 
         if visualize:
             print("Plotting, this may take a sec")
-            if vis_mode == "ranks":
-                visualize_k(pattern, 
-                        val_dataset,
-                        candidate_indices,
-                        similarities,
-                        10,
-                        block=not visualize
-                        )
-            else:
-                draw_seg_masks(
-                    val_dataset[global_sorted_indices][:10],
-                    sample,
-                    torch.sort(similarities, descending=True)[0][:10], # Use the first object (sorted tensor) of the sorted tuple
-                    block=not visualize,
-                    up_to_class=3
-                )
+            visualize_k(
+                pattern,
+                val_dataset,
+                candidate_indices,
+                similarities,
+                10,
+                block=not visualize
+            )
 
     metric_measurements = torch.stack(metric_measurements).mean(dim=0)
     print("===EVALUATION===")
@@ -230,7 +223,14 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, vis_mod
     print(f"Weighted Chi2-Similarity {metric_measurements[5]}")
     return metric_measurements
 
-def main():
+def main(dataset_root, project_root, device=None):
+    device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    dataset_root = Path(dataset_root).expanduser().resolve()
+    project_root = Path(project_root).expanduser().resolve()
+    artifact_dir = project_root / "src" / "train"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    candidates_path = artifact_dir / "candidates.pt"
+    patches_path = artifact_dir / "patches.pt"
 
     weights = MobileNet_V3_Large_Weights.DEFAULT
     preproc = v2.Compose([
@@ -241,17 +241,32 @@ def main():
 
     model = mobilenet_v3_large(weights=weights)
 
-    train_dataset = HistologyDataset("../../data/train")
-    val_dataset = HistologyDataset("../../data/val")
+    val_dataset = HistologyDataset(dataset_root / "val")
+    try:
+        candidate_indices = torch.load(candidates_path, map_location=device, weights_only=True).tolist()
+        patches_indices = torch.load(patches_path, map_location=device, weights_only=True).tolist()
+    except FileNotFoundError:
+        candidate_indices, patches_indices = construct_indexset(val_dataset, 250, 10)
+        torch.save(torch.tensor(candidate_indices), candidates_path)
+        torch.save(torch.tensor(patches_indices), patches_path)
 
     visualize = True
     if visualize:
         plt.ion()
     similarity_model = MobileSimilarity(model)
-    evaluate_similarity_search(similarity_model, preproc, val_dataset, visualize, vis_mode="mask")
+    evaluate_similarity_search(
+        similarity_model, preproc, val_dataset, visualize,
+        candidate_indices=candidate_indices, patches_indices=patches_indices,
+        device=device
+    )
     if visualize:
         plt.show(block=visualize)
         
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset-root", required=True, help="Directory containing train/ and val/")
+    parser.add_argument("--project-root", required=True, help="Project root for model and result files")
+    parser.add_argument("--device", default=None, help="Torch device, e.g. cpu or cuda")
+    args = parser.parse_args()
+    main(args.dataset_root, args.project_root, args.device)

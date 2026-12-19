@@ -51,10 +51,7 @@ def vis_masks(imgs_w_masks, origs=[], scores=None, block=True):
 def draw_seg_masks(samples, scores=None, one_class_per_image=False, block=True, up_to_class=None):
     imgs_with_masks = []
     orig_imgs = []
-    test_counter = 0
     for sample in samples:
-        print(f"Sampe {test_counter}")
-        test_counter+=1
         img = sample["image"]
         mask = sample["mask"]
         if up_to_class is not None:

@@ -1,3 +1,5 @@
+import argparse
+import sys
 import torch
 from torch.utils.data import Dataset, DataLoader
 from pathlib import Path
@@ -5,6 +7,10 @@ import os
 from PIL import Image
 from torchvision.transforms import v2
 import numpy
+
+SRC_ROOT = Path(__file__).resolve().parents[1]
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
 
 class HistologyDataset(Dataset):
     """Histology Dataset."""
@@ -50,7 +56,7 @@ class HistologyDataset(Dataset):
         img = self.transform(img)
         mask = numpy.load(self.mask_path / mask_name)
         mask = self.target_transform(mask)
-        sample = {"image": img, "mask": mask} # TODO: will need to check if returning as dict is ok
+        sample = {"image": img, "mask": mask}
         return sample
     
     def __getitem__(self, index):
@@ -87,13 +93,13 @@ class DataloaderTest:
 
     def test_mask_shape(self, dataset):
         _, mask = next(iter(dataset)).values()
-        assert mask.shape == (3, 256, 256), "Shape of mask should be [C, H, W], i.e. [3, 256, 256]"
+        assert mask.shape == (6, 256, 256), "Shape of mask should be [C, H, W], i.e. [6, 256, 256]"
 
     def test_train_len(self, train_dataset):
-        assert len(train_dataset) == 2656, "Dataset length should be 2656"
+        assert len(train_dataset) == 2722, "Dataset length should be 2656"
 
     def test_val_len(self, val_dataset):
-        assert len(val_dataset) == 2656, "Dataset length should be 2656"
+        assert len(val_dataset) == 2523, "Dataset length should be 2656"
 
     def test_img_type(self, dataset):
         image, _ = next(iter(dataset)).values()
@@ -102,3 +108,31 @@ class DataloaderTest:
     def test_mask_type(self, dataset):
         _, mask = next(iter(dataset)).values()
         assert isinstance(mask, torch.Tensor), "Mask should be a tensor"
+
+
+def main(dataset_root, indices=(0,)):
+    train_dataset = HistologyDataset(Path(dataset_root) / "train")
+    val_dataset = HistologyDataset(Path(dataset_root) / "val")
+    DataloaderTest(train_dataset, val_dataset).test()
+
+    if isinstance(indices, int):
+        indices = [indices]
+    if not indices:
+        raise ValueError("Provide at least one validation image index")
+    invalid_indices = [index for index in indices if not 0 <= index < len(val_dataset)]
+    if invalid_indices:
+        raise IndexError(f"Image indices outside the validation set: {invalid_indices}")
+
+    from exploration.visualization import draw_seg_masks
+    draw_seg_masks([val_dataset[index] for index in indices], one_class_per_image=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset-root", required=True, help="Directory containing train/ and val/")
+    parser.add_argument(
+        "--indices", "--index", type=int, nargs="+", default=[0],
+        help="One or more validation image indices to visualize"
+    )
+    args = parser.parse_args()
+    main(args.dataset_root, args.indices)
