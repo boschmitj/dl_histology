@@ -6,7 +6,12 @@ SRC_ROOT = Path(__file__).resolve().parents[1]
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from sim_search.similarity_search import construct_indexset, MobileSimilarity, evaluate_similarity_search
+from sim_search.similarity_search import (
+    construct_indexset,
+    MobileSimilarity,
+    evaluate_similarity_search,
+    similarity_preprocessing,
+)
 from torchvision.models import mobilenet_v3_large, MobileNet_V3_Large_Weights
 from dataloader.dataloader import HistologyDataset
 from torch.utils.data import DataLoader
@@ -244,6 +249,7 @@ def main(dataset_root, project_root, device=None, use_trained=False):
     model = mobilenet_v3_large(weights=MobileNet_V3_Large_Weights.DEFAULT)
     prepare_model(model)
     preproc = MobileNet_V3_Large_Weights.DEFAULT.transforms()
+    similarity_preproc = similarity_preprocessing()
     train_ds = HistologyDataset(dataset_root / "train")
     val_ds = HistologyDataset(dataset_root / "val")
     optimizer = torch.optim.Adam([
@@ -255,7 +261,7 @@ def main(dataset_root, project_root, device=None, use_trained=False):
     similarity_model = MobileSimilarity(model)
     print("Starting pre-training evaluation with the base pretrained model.")
     pre_train_metrics = evaluate_similarity_search(
-        similarity_model, preproc, val_ds,
+        similarity_model, similarity_preproc, val_ds,
         candidate_indices=candidates, patches_indices=patches, device=device
     )
     if use_trained:
@@ -277,8 +283,9 @@ def main(dataset_root, project_root, device=None, use_trained=False):
     eval_acc_trained(model, model_path, preproc, val_ds, device)
     trained_similarity_model = MobileSimilarity(model)
     post_train_metrics = evaluate_similarity_search(
-        trained_similarity_model, preproc, val_ds,
-        candidate_indices=candidates, patches_indices=patches, device=device
+        trained_similarity_model, similarity_preproc, val_ds,
+        visualize=True, candidate_indices=candidates, patches_indices=patches,
+        device=device
     )
     print("Delta similarity metrics (plus means improvement):")
     delta_sims = post_train_metrics - pre_train_metrics
@@ -288,6 +295,7 @@ def main(dataset_root, project_root, device=None, use_trained=False):
     # provide a val set of 100 images for reproducability
     print("Running reproduction routine")
     reproduction_routine(dataset_root, project_root, device)
+    plt.show(block=True)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

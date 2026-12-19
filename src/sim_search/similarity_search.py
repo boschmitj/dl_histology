@@ -58,8 +58,15 @@ def cosine_sim(imgs_repr, exemplar_repr):
     exemplar_repr = exemplar_repr.squeeze(dim=[-2, -1])
     return cosine_similarity(imgs_repr, exemplar_repr, dim=1)
 
+def similarity_preprocessing():
+    weights = MobileNet_V3_Large_Weights.DEFAULT
+    return v2.Compose([
+        v2.ToDtype(torch.float32, scale=True),
+        v2.Normalize(mean=weights.transforms().mean, std=weights.transforms().std)
+    ])
+
 # Of course one needs to pass in similarities corresponding to the matches/indexset passed to score_indexedset
-def visualize_k(pattern, ds, indexset, similarities, k=10, top_k=True, ncols=4, block=False):
+def visualize_k(pattern, ds, indexset, similarities, k=10, top_k=True, ncols=4, block=False, patch_number=None, patch_index=None):
     nrows = math.ceil((k+1)/ncols)
     matches = ds[indexset]
     fig, axs = plt.subplots(nrows=nrows, 
@@ -67,7 +74,12 @@ def visualize_k(pattern, ds, indexset, similarities, k=10, top_k=True, ncols=4, 
                             squeeze=False,
                             figsize=(4*ncols, 4*nrows),
                             dpi=150)
-    fig.suptitle("Top Matches" if top_k else "Bottom Matches")
+    title = "Top Matches" if top_k else "Bottom Matches"
+    if patch_number is not None:
+        title += f" - Patch {patch_number}"
+    if patch_index is not None:
+        title += f" (dataset index {patch_index})"
+    fig.suptitle(title)
     sorted_sims = torch.argsort(similarities, descending=top_k)
     counter = 0
     for i in range(nrows):
@@ -208,14 +220,18 @@ def evaluate_similarity_search(model, preproc, dataset, visualize=False, candida
         metric_measurements.append(sorted_inds_masksim(sample["mask"], global_sorted_indices, val_dataset))
 
         if visualize:
-            visualize_k(
-                pattern,
-                val_dataset,
-                patch_candidates,
-                similarities,
-                10,
-                block=not visualize
-            )
+            for top_k in (True, False):
+                visualize_k(
+                    pattern,
+                    val_dataset,
+                    patch_candidates,
+                    similarities,
+                    10,
+                    top_k=top_k,
+                    block=not visualize,
+                    patch_number=i + 1,
+                    patch_index=patch_index
+                )
 
     metric_measurements = torch.stack(metric_measurements).mean(dim=0)
     print("===EVALUATION===")
@@ -236,14 +252,9 @@ def main(dataset_root, project_root, device=None, include_search_patch=False):
     candidates_path = artifact_dir / "candidates.pt"
     patches_path = artifact_dir / "patches.pt"
 
-    weights = MobileNet_V3_Large_Weights.DEFAULT
-    preproc = v2.Compose([
-        v2.ToDtype(torch.float32, scale=True),
-        v2.Normalize(mean=weights.transforms().mean,
-                    std=weights.transforms().std)
-    ])
+    preproc = similarity_preprocessing()
 
-    model = mobilenet_v3_large(weights=weights)
+    model = mobilenet_v3_large(weights=MobileNet_V3_Large_Weights.DEFAULT)
 
     val_dataset = HistologyDataset(dataset_root / "val")
     try:
