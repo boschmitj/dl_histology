@@ -49,7 +49,7 @@ python src/train/reproduction.py --dataset-root ./data --project-root .
 
 ## Notes
 
-- The saved fine-tuned weights, fixed Phase 2 indices, reproduction candidate indices, and reference logits are in `<project-root>/src/train/`.
-- I noticed that the score for the top candidate similarities finds actually degrades heavily (sometimes 20%) after fine-tuning, despite the metrics getting better. Why is this?
+- The saved fine-tuned weights, fixed Phase 2 indices, reproduction candidate indices and reference logits are in `<project-root>/src/train/`.
+- I noticed that the scores for the top candidate similarities actually degrade heavily (sometimes 20%) after fine-tuning, despite the metrics improving. Why is this?
 - Phase 3 reuses the Phase 2 candidate and search-patch lists. Similarity scoring uses the same preprocessing in Phase 2 and Phase 3 (normalization only, so no resize/crop). Classifier training and reproduction use MobileNet's default transform. (I hope this is what was meant.)
 
